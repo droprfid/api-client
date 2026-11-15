@@ -396,6 +396,53 @@
         }
       }
     },
+    "/public/mcp": {
+      "post": {
+        "tags": [
+          "MCP"
+        ],
+        "summary": "Connect an MCP client to DropRFID",
+        "description": "Stateless Streamable HTTP endpoint for MCP clients. Discover the available read-only tools with tools/list. Setup guide: /en/docs/mcp.",
+        "operationId": "publicMCP",
+        "security": [
+          {
+            "apiKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "An MCP JSON-RPC message.",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC response."
+          },
+          "202": {
+            "description": "Notification accepted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/public/orders": {
       "get": {
         "tags": [
