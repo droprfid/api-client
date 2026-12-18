@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "description": "REST API for Drop RFID. Public endpoints under /public use org-level API keys. Authenticated app endpoints, including routines, use Cognito JWTs and organization membership.\n\nPublic API rate limit: 60 requests/minute and 1000 requests/hour per API key. Standard X-RateLimit-* response headers are returned on public API responses.",
+    "description": "REST API for Drop RFID. Public endpoints under /public accept organization API keys or, when configured, delegated OAuth access tokens. Prefix each x-oauth-scopes entry with the resource URL and a slash. GraphQL checks each selected field and MCP checks each tool. Authenticated app endpoints, including routines, use Cognito JWTs and organization membership.\n\nPublic API rate limit: 60 requests/minute and 1000 requests/hour per API key or delegated user, organization and client. Standard X-RateLimit-* response headers are returned on public API responses.",
     "title": "Drop RFID API",
     "version": "1.2.0"
   },
@@ -60,6 +60,9 @@
     },
     "/public/ai/generate-session": {
       "post": {
+        "x-oauth-scopes": [
+          "ai.generate"
+        ],
         "tags": [
           "Public AI"
         ],
@@ -69,6 +72,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -98,6 +104,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -106,6 +115,10 @@
     },
     "/public/containers": {
       "get": {
+        "x-oauth-scopes": [
+          "containers.read",
+          "inventory.read"
+        ],
         "tags": [
           "Public Containers"
         ],
@@ -115,6 +128,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -145,12 +161,20 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "x-oauth-scopes": [
+          "containers.read",
+          "containers.write",
+          "inventory.read"
+        ],
         "tags": [
           "Public Containers"
         ],
@@ -160,6 +184,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -210,6 +237,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -221,6 +251,10 @@
     },
     "/public/containers/{container_id}": {
       "get": {
+        "x-oauth-scopes": [
+          "containers.read",
+          "inventory.read"
+        ],
         "tags": [
           "Public Containers"
         ],
@@ -230,6 +264,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -257,6 +294,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -266,6 +306,11 @@
         }
       },
       "patch": {
+        "x-oauth-scopes": [
+          "containers.read",
+          "containers.write",
+          "inventory.read"
+        ],
         "tags": [
           "Public Containers"
         ],
@@ -275,6 +320,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -338,6 +386,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -356,11 +407,14 @@
           "Public GraphQL"
         ],
         "summary": "Execute a GraphQL query or mutation against the public schema",
-        "description": "Single GraphQL endpoint over sessions, RFID entries, SKUs, and orders, resolved for the organization tied to the API key. Useful for fetching a session's scanned tags already joined to their SKUs in one round-trip — e.g. `query($id: ID!) { session(id: $id) { rfids { epc sku { id skuCode productTitle } } } }` — for fulfillment reconciliation. Reads and the createSku/updateSku/createOrder mutations are supported.",
+        "description": "Single GraphQL endpoint over sessions, RFID entries, SKUs, and orders, resolved for the organization of the caller. Useful for fetching a session's scanned tags already joined to their SKUs in one round-trip — e.g. `query($id: ID!) { session(id: $id) { rfids { epc sku { id skuCode productTitle } } } }` — for fulfillment reconciliation. OAuth requires sessions.read, inventory.read, orders.read or containers.read by query. Selecting joined catalog fields needs inventory.read. For createSku/updateSku and createOrder/updateOrder, include the matching read and write scopes. createOrder also requires inventory.read. deleteSku requires inventory.delete.",
         "operationId": "publicGraphQL",
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -390,6 +444,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -402,11 +459,14 @@
           "MCP"
         ],
         "summary": "Connect an MCP client to DropRFID",
-        "description": "Stateless Streamable HTTP endpoint for MCP clients. Discover the available read-only tools with tools/list. Setup guide: /en/docs/mcp.",
+        "description": "Stateless Streamable HTTP endpoint for MCP clients. Discover read-only tools with tools/list. list_recent_sessions requires sessions.read. list_skus and lookup_tag require inventory.read. Setup guide: /en/docs/mcp.",
         "operationId": "publicMCP",
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -437,6 +497,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -445,6 +508,10 @@
     },
     "/public/orders": {
       "get": {
+        "x-oauth-scopes": [
+          "orders.read",
+          "inventory.read"
+        ],
         "tags": [
           "Public Orders"
         ],
@@ -453,6 +520,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -491,12 +561,20 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "x-oauth-scopes": [
+          "orders.read",
+          "orders.write",
+          "inventory.read"
+        ],
         "tags": [
           "Public Orders"
         ],
@@ -505,6 +583,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -534,6 +615,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -542,6 +626,10 @@
     },
     "/public/orders/{order_id}": {
       "get": {
+        "x-oauth-scopes": [
+          "orders.read",
+          "inventory.read"
+        ],
         "tags": [
           "Public Orders"
         ],
@@ -550,6 +638,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -577,6 +668,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -586,6 +680,11 @@
         }
       },
       "patch": {
+        "x-oauth-scopes": [
+          "orders.read",
+          "orders.write",
+          "inventory.read"
+        ],
         "tags": [
           "Public Orders"
         ],
@@ -594,6 +693,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -640,6 +742,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -651,15 +756,21 @@
     },
     "/public/routines": {
       "get": {
+        "x-oauth-scopes": [
+          "routines.read"
+        ],
         "tags": [
           "Public Routines"
         ],
         "summary": "List routines for the authenticated organization",
-        "description": "The organization is resolved from the API key.",
+        "description": "Lists routines in the caller's organization.",
         "operationId": "listPublicRoutines",
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -689,21 +800,31 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "x-oauth-scopes": [
+          "routines.read",
+          "routines.write"
+        ],
         "tags": [
           "Public Routines"
         ],
         "summary": "Create a routine",
-        "description": "Creates a routine in the organization resolved from the API key.",
+        "description": "Creates a routine in the organization of the caller.",
         "operationId": "createPublicRoutine",
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -733,6 +854,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -741,15 +865,22 @@
     },
     "/public/routines/import": {
       "post": {
+        "x-oauth-scopes": [
+          "routines.read",
+          "routines.write"
+        ],
         "tags": [
           "Public Routines"
         ],
         "summary": "Import a routine manifest",
-        "description": "Parses and validates YAML or JSON routine manifest content, then upserts routines by code in the organization resolved from the API key. Idempotent — safe to re-run for bulk seeding.",
+        "description": "Parses and validates YAML or JSON routine manifest content, then upserts routines by code in the organization of the caller. Idempotent — safe to re-run for bulk seeding.",
         "operationId": "importPublicRoutines",
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -779,6 +910,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -787,6 +921,9 @@
     },
     "/public/sessions": {
       "get": {
+        "x-oauth-scopes": [
+          "sessions.read"
+        ],
         "tags": [
           "Public Sessions"
         ],
@@ -795,6 +932,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "responses": {
@@ -814,6 +954,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -822,6 +965,9 @@
     },
     "/public/sessions/{session_id}": {
       "get": {
+        "x-oauth-scopes": [
+          "sessions.read"
+        ],
         "tags": [
           "Public Sessions"
         ],
@@ -830,6 +976,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -857,6 +1006,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -868,6 +1020,9 @@
     },
     "/public/skus": {
       "get": {
+        "x-oauth-scopes": [
+          "inventory.read"
+        ],
         "tags": [
           "Public SKUs"
         ],
@@ -877,6 +1032,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -917,12 +1075,19 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "x-oauth-scopes": [
+          "inventory.read",
+          "inventory.write"
+        ],
         "tags": [
           "Public SKUs"
         ],
@@ -931,6 +1096,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "requestBody": {
@@ -960,6 +1128,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -968,6 +1139,9 @@
     },
     "/public/skus/{sku_id}": {
       "delete": {
+        "x-oauth-scopes": [
+          "inventory.delete"
+        ],
         "tags": [
           "Public SKUs"
         ],
@@ -976,6 +1150,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -996,6 +1173,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -1005,6 +1185,9 @@
         }
       },
       "get": {
+        "x-oauth-scopes": [
+          "inventory.read"
+        ],
         "tags": [
           "Public SKUs"
         ],
@@ -1014,6 +1197,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -1057,6 +1243,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -1066,6 +1255,10 @@
         }
       },
       "patch": {
+        "x-oauth-scopes": [
+          "inventory.read",
+          "inventory.write"
+        ],
         "tags": [
           "Public SKUs"
         ],
@@ -1074,6 +1267,9 @@
         "security": [
           {
             "apiKeyAuth": []
+          },
+          {
+            "oauthAccessToken": []
           }
         ],
         "parameters": [
@@ -1110,6 +1306,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -2998,6 +3197,12 @@
       "cognitoAuth": {
         "bearerFormat": "JWT",
         "description": "Cognito JWT for authenticated organization users.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "oauthAccessToken": {
+        "bearerFormat": "JWT",
+        "description": "Cognito OAuth access token. Discover the issuer and supported scopes via the protected resource metadata URL in WWW-Authenticate. REST and GraphQL use /api/v1/public as the resource, MCP uses /api/v1/public/mcp.",
         "scheme": "bearer",
         "type": "http"
       },
